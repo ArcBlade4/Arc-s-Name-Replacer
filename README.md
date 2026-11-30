@@ -1,5 +1,5 @@
 # Arc's Name Replacer
-Arc's Name Replacer Version: 2.0.0
+Arc's Name Replacer Version: 2.0.1
 
 ## Mod Description:
 
@@ -42,6 +42,8 @@ Enable Debug Logging (bool)(default: false) - Prints the remaining names in the 
 Reset name pool: (bool)(default: false) - Rebuilds the name pool from names.txt, excluding names already used by stalkers in this save. Acts like a button and will reset to false on completion.
 
 ## Changelog:
+
+v2.0.1: Fixed issue with factions and ranks not showing up for some stalkers
 
 v2.0.0: Added new game sweep that rolls every stalker in the world, added faction filters, tracker UI overhaul, settings menu reorganised with section headers
 
