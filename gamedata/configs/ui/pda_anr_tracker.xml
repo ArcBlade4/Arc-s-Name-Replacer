@@ -52,7 +52,7 @@
 		<text font="letterica16" align="l" vert_align="c" r="140" g="140" b="140"/>
 	</row_faction>
 
-	<row_status x="310" y="0" width="140" height="58">
+	<row_status x="310" y="8" width="140" height="20">
 		<text font="letterica16" align="l" vert_align="c" r="220" g="220" b="220"/>
 	</row_status>
 	<row_rank x="310" y="30" width="140" height="18">

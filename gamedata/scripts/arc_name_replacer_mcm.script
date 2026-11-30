@@ -20,8 +20,8 @@ local debug_enabled = false
 local enable_map_markers = true
 local MARKER_SPOT_TYPE = "anr_special_location"
 local MARKER_HINT = "Someone special"
-local SIGHTING_DISTANCE = 10 -- metres, max distance to count as "in radius" (no line of sight needed)
-local GAZE_TIME_MS = 2000 -- ms of continuous, unbroken line of sight needed to count as "looked at"
+local SIGHTING_DISTANCE = 10 
+local GAZE_TIME_MS = 2000
 local SIGHTING_POLL_MS = 200 
 local known_names = nil
 local last_reset_flag = false
@@ -35,17 +35,7 @@ local initial_spawn_done = false
 -- special messages
 -- edit this to add special messages on rename
 local special_messages = {
-    ["Arc Blade"]  = "%c[255,72,155,232]Arc: %c[default]\\nKnock knock, guess who?",
-    ["BlackSpero"] = "%c[255,72,155,232]Arc: %c[default]\\nYo, there's a renegade in disguise nearby...",
-    ["Crocnballs"] = "%c[255,72,155,232]Arc: %c[default]\\nHold up, a croc has dangled into the zone...",
-    ["BloodsuckerFucker"] = "%c[255,72,155,232]Arc: %c[default]\\nYou would not believe what I just saw...",
-	["PsysuckerFucker"] = "%c[255,72,155,232]Arc: %c[default]\\nWell, you've got a chance at revenge now...",
-    ["Veno"] = "%c[255,72,155,232]Arc: %c[default]\\nSo, a doppelganger just showed up...",
-	["PaeleSaint"] = "%c[255,72,155,232]Arc: %c[default]\\nWatch out, there's a zealous fanatic wandering amongst us!",
-	["DaimeneX"] = "%c[255,72,155,232]Arc: %c[default]\\nThe idea of Hell assumes the existence of absolutes. Good, bad - and a god who cares.",
-	["Sir DaimeneX of Laslea"] = "%c[255,72,155,232]Arc: %c[default]\\nThe idea of Hell assumes the existence of absolutes. Good, bad - and a god who cares.",
-	["Sharples97"] = "%c[255,72,155,232]Arc: %c[default]\\nI'm happy and I love it here",
-	["Sharples"] = "%c[255,72,155,232]Arc: %c[default]\\nI'm happy and I love it here",
+    
 }
 
 -- regular confirmation messages, subject to the generic message cooldown
@@ -60,17 +50,7 @@ local generic_messages = {
 -- special kill mesages
 -- edit this to add special messages on kill
 local special_kill_messages = {
-    ["Arc Blade"]  = "%c[255,72,155,232]Arc: %c[default]\\nWow, after everything I've done, you monster.",
-    ["BlackSpero"] = "%c[255,72,155,232]Arc: %c[default]\\nRenegade down. One less traitor in the zone.",
-    ["Crocnballs"] = "%c[255,72,155,232]Arc: %c[default]\\nThe croc didn't make it...",
-    ["BloodsuckerFucker"] = "%c[255,72,155,232]Arc: %c[default]\\nPervert down, rest in piss...",
-    ["Veno"] = "%c[255,72,155,232]Arc: %c[default]\\nIs this foreshadowing?",
-	["PsysuckerFucker"] = "%c[255,72,155,232]Arc: %c[default]\\nHopefully he remebered to delete his browser history.",
-	["PaeleSaint"] = "%c[255,72,155,232]Arc: %c[default]\\nFantic down, gone to the big monolith in the sky...",
-	["DaimeneX"] = "%c[255,72,155,232]Arc: %c[default]\\nI die so that democracy may live.",
-	["Sir DaimeneX of Laslea"] = "%c[255,72,155,232]Arc: %c[default]\\nI die so that democracy may live.",
-	["Sharples97"] = "%c[255,72,155,232]Arc: %c[default]\\nHey, you guys wanna see a dead body?",
-	["Sharples"] = "%c[255,72,155,232]Arc: %c[default]\\nHey, you guys wanna see a dead body?",
+    
 }
 
 -- regular kill messages
@@ -111,7 +91,6 @@ local function ctime_from_table(tb)
     return t
 end
 
--- "just now" / "5h ago" / "3d ago"
 local function time_ago(tb)
     if not tb then return tr("ui_anr_tracker_never") end
     local secs = game.get_game_time():diffSec(ctime_from_table(tb))
@@ -202,6 +181,45 @@ local function store_identity(entry, npc)
     if rank then entry.rank = rank end
 end
 
+local RANK_THRESHOLDS = {
+    { 0,    "novice" },
+    { 2000,  "trainee" },
+    { 4000,  "experienced" },
+    { 7000,  "professional" },
+    { 10000, "veteran" },
+    { 15000, "expert" },
+    { 21000, "master" },
+    { 28000, "legend" },
+}
+
+local function rank_name_from_value(val)
+    if not val then return nil end
+    local result = RANK_THRESHOLDS[1][2]
+    for _, t in ipairs(RANK_THRESHOLDS) do
+        if val >= t[1] then result = t[2] end
+    end
+    return result
+end
+
+local function get_rank_by_id(id, have_stored)
+    local obj = level.object_by_id(id)
+    if obj then
+        local r = get_npc_rank(obj)
+        if r then return r end
+    end
+    if have_stored then return nil end
+
+    local se = alife_object(id)
+    if se and se.rank then
+        local ok, val = pcall(se.rank, se)
+        if ok then
+            return rank_name_from_value(val)
+        end
+    end
+    return nil
+end
+
+
 -- creates the entry if needed and stamps it
 local function track(npc, name)
     local id = npc:id()
@@ -212,7 +230,6 @@ local function track(npc, name)
     stamp_seen(tracked_npcs[id])
 end
 
--- catches deaths that happened offline (npc_on_death_callback only fires online)
 local function refresh_status(id, e)
     if e.status ~= "alive" then return end
     local se = alife_object(id)
@@ -248,7 +265,7 @@ local function actor_on_update()
             local obj = level.object_by_id(id)
             if check_sighting(id, obj, dt) then
                 stamp_seen(e)
-                store_identity(e, obj) -- icon/community fill in once, rank refreshes every sighting
+                store_identity(e, obj)
             end
         end
     end
@@ -257,7 +274,7 @@ local function actor_on_update()
         if not tracked_npcs[data.id] then
             local obj = level.object_by_id(data.id)
             if check_sighting(data.id, obj, dt) then
-                track(obj, data.chosen_name) -- adds them to the tracker and stamps last_seen
+                track(obj, data.chosen_name)
                 remove_marker(data.id)
                 renamed_npcs[name] = nil
             end
@@ -282,9 +299,6 @@ function remove_marker(id)
     level.map_remove_object_spot(id, MARKER_SPOT_TYPE, MARKER_HINT)
 end
 
--- Re-add markers for any renamed NPCs still alive after a level transition
--- or save load, in case spots don't survive that implicit save/load cycle
--- on their own.
 local function refresh_markers()
     for name, data in pairs(renamed_npcs) do
         if not data.marker_added then
@@ -363,7 +377,6 @@ local function sync_names()
         end
     end
 
-    -- new game, or names added to the file since this save last looked
     for _, name in ipairs(file_names) do
         if not known_names[name] then
             known_names[name] = true
@@ -379,7 +392,7 @@ local function sync_names()
     printf("ANR: names.txt synced, added " .. added .. " new name(s), pool size is now " .. #donator_pool)
 end
 
--- checks profile name against the generic patterns list
+
 local function is_generic_profile(profile)
     for _, pattern in ipairs(generic_patterns) do
         if string.find(profile, pattern) then
@@ -390,7 +403,7 @@ local function is_generic_profile(profile)
 end
 
 
--- checks for faction and if faction is allowed
+
 local faction_allowed = {}
 
 local function is_faction_allowed(community)
@@ -428,7 +441,6 @@ local function initial_spawn()
                 local obj_name = se_obj:name()
 
                 if ok_a and alive and not processed_npcs[obj_name] and not renamed_npcs[obj_name] then
-                    -- profile_name if the server object has it, else fall back to section name
                     local ok_p, profile = pcall(se_obj.profile_name, se_obj)
                     if not (ok_p and profile and profile ~= "") then
                         ok_p, profile = pcall(se_obj.section_name, se_obj)
@@ -503,7 +515,7 @@ function on_mcm_load()
         table.insert(op.gr, { id = "allow_" .. f, type = "check", val = 1, def = true })
     end
 
-    -- Debug (bottom)
+    -- Debug
     table.insert(op.gr, banner("hdr_debug", "ui_mcm_arc_name_replacer_header_debug"))
     table.insert(op.gr, { id = "debug_enabled", type = "check", val = 1, def = false })
 	table.insert(op.gr, { id = "reset_name_pool",      type = "check", val = 1, def = false })
@@ -515,7 +527,7 @@ function load_settings()
     if ui_mcm then
         spawn_chance = ui_mcm.get("arc_name_replacer/spawn_chance")
         enable_messages = ui_mcm.get("arc_name_replacer/enable_messages")
-        enable_death_messages = ui_mcm.get("arc_name_replacer/enable_death_messages") -- was missing, checkbox did nothing without this
+        enable_death_messages = ui_mcm.get("arc_name_replacer/enable_death_messages")
         generic_message_cooldown = ui_mcm.get("arc_name_replacer/generic_message_cooldown")
         debug_enabled = ui_mcm.get("arc_name_replacer/debug_enabled")
         enable_map_markers = ui_mcm.get("arc_name_replacer/enable_map_markers")
@@ -523,7 +535,7 @@ function load_settings()
 		initial_spawn_chance = ui_mcm.get("arc_name_replacer/initial_spawn_chance")
 		for _, f in ipairs(filter_factions) do
             local v = ui_mcm.get("arc_name_replacer/allow_" .. f)
-            faction_allowed[f] = (v ~= false) -- nil (not loaded yet) counts as allowed
+            faction_allowed[f] = (v ~= false)
         end
     end
 end
@@ -571,7 +583,6 @@ local function notify_rename(chosen_name)
 
     local special_text = special_messages[chosen_name]
     if special_text then
-        -- special names always notify, no cooldown
         news_manager.send_tip(db.actor, special_text, nil, "default", 5000)
         return
     end
@@ -579,7 +590,7 @@ local function notify_rename(chosen_name)
     -- generic message, only send if the cooldown has expired
     local current_time = time_global()
     if current_time < last_generic_message_time + (generic_message_cooldown * 1000) then
-        return -- still on cooldown, skip the message
+        return
     end
     last_generic_message_time = current_time
 
@@ -636,11 +647,10 @@ local function on_npc_killed(victim, who)
 
     
     if by_player then
-        track(victim, chosen_name) -- creates the entry if needed and stamps last seen
+        track(victim, chosen_name) 
     end
     local entry = tracked_npcs[id]
     if entry then
-        -- already-tracked npc killed by someone else: mark dead, keep last_seen as is
         entry.status = by_player and "killed_by_player" or "dead"
     end
 
@@ -665,7 +675,7 @@ local function debug_print()
     if not debug_enabled then return end
 
     local current_time = time_global()
-    if current_time < last_debug_time + 10000 then return end -- only print once every 10 seconds
+    if current_time < last_debug_time + 10000 then return end
     last_debug_time = current_time
 
     local cooldown_remaining = (last_generic_message_time + (generic_message_cooldown * 1000)) - current_time
@@ -758,7 +768,6 @@ local function on_npc_spawn(npc)
 
     debug_print()
 
-    -- roll once per npc ever
     if not processed_npcs[npc_name] then
         try_rename_npc(npc)
         processed_npcs[npc_name] = true
@@ -795,11 +804,7 @@ local STATUS_SORT_RANK = {
     dead = 3,
 }
 
--- Cheap pass: builds a light row per tracked npc with only what's needed to
--- sort. Display text is built per-row, on demand, by finalize_tracker_row().
--- refresh_status (alife_object lookup) only runs here when sorting by status,
--- otherwise it runs lazily for the rows that are actually displayed.
--- seen_secs is only computed when sorting by "seen".
+
 function get_tracker_rows(sort_key, ascending)
     sort_key = sort_key or "name"
     if ascending == nil then ascending = true end
@@ -848,8 +853,46 @@ function get_tracker_rows(sort_key, ascending)
     return rows
 end
 
--- Expensive pass: fills in the display fields for ONE row. Called by the tab
--- only for the rows on the current page. Safe to call repeatedly (cached).
+
+local FACTION_NAMES = {
+    stalker  = "Loner",
+    bandit   = "Bandit",
+    dolg     = "Duty",
+    freedom  = "Freedom",
+    csky     = "Clear Sky",
+    ecolog   = "Ecologist",
+    killer   = "Mercenary",
+    army     = "Military",
+    monolith = "Monolith",
+    renegade = "Renegade",
+    greh     = "Sin",
+    isg      = "ISG",
+    zombied  = "Zombie",
+}
+
+local function faction_display_name(community)
+    if not community or community == "" then return "" end
+    return FACTION_NAMES[community] or community
+end
+
+local function get_community_by_id(id)
+    local obj = level.object_by_id(id)
+    if obj then
+        local ok, c = pcall(obj.character_community, obj)
+        if ok and c and c ~= "" then return c end
+    end
+    local se = alife_object(id)
+    if se then
+        local ok, c = pcall(se.character_community, se)
+        if not (ok and c and c ~= "") then
+            ok, c = pcall(se.community, se)
+        end
+        if ok and c and c ~= "" then return c end
+    end
+    return nil
+end
+
+
 function finalize_tracker_row(row)
     if row.ready then return row end
 
@@ -858,8 +901,13 @@ function finalize_tracker_row(row)
 
     row.status = e.status or "alive"
     row.icon = e.icon
-    row.community = e.community
-    row.faction_text = e.community and tr(e.community) or ""
+    local live_community = get_community_by_id(row.id)
+	if live_community then e.community = live_community end -- keep stored copy current
+	row.community = e.community
+	row.faction_text = faction_display_name(e.community)
+	local live_rank = get_rank_by_id(row.id)
+	if live_rank then e.rank = live_rank end
+	row.rank_text = e.rank and tr(e.rank) or ""
     row.status_text = tr(STATUS_KEYS[e.status] or "ui_anr_tracker_alive")
     row.rank_text = e.rank and tr(e.rank) or ""
     row.color = STATUS_COLORS[e.status] or STATUS_COLORS.alive
@@ -885,7 +933,6 @@ local function reset_name_pool()
         return
     end
 
-    -- every unique name in the file
     local file_names, in_file = {}, {}
     for line in file:lines() do
         local clean_name = line:gsub("^%s*(.-)%s*$", "%1")
@@ -896,7 +943,6 @@ local function reset_name_pool()
     end
     file:close()
 
-    -- names in use
     local used = {}
     for _, data in pairs(renamed_npcs) do
         if data.chosen_name then used[data.chosen_name] = true end
@@ -904,7 +950,6 @@ local function reset_name_pool()
     for _, e in pairs(tracked_npcs) do
         if e.name then used[e.name] = true end
     end
-    -- untracked stalkers still carrying a file name
     for id = 1, 65534 do
         local se_obj = alife_object(id)
         if se_obj and se_obj.character_name and se_obj.section_name then
@@ -918,7 +963,6 @@ local function reset_name_pool()
         end
     end
 
-    -- rebuild everything from scratch
     donator_pool = {}
     assigned_names = {}
     known_names = {}
@@ -937,7 +981,6 @@ local function reset_name_pool()
     printf("ANR: Name pool reset. " .. #donator_pool .. " available, " .. used_count .. " in use, " .. #file_names .. " total in file.")
     news_manager.send_tip(db.actor, "%c[255,72,155,232]Arc: %c[default]\\nName pool reset: " .. #donator_pool .. " names available.", nil, "default", 5000)
 
-    -- untick the checkbox so it acts like a button
     if ui_mcm and ui_mcm.set then
         ui_mcm.set("arc_name_replacer/reset_name_pool", false)
     end
