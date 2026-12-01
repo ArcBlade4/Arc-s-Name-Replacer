@@ -8,7 +8,7 @@
 
 Arc's Name Replacer randomly gives special names from `names.txt` to non-unique stalkers. Renamed stalkers show up on the map and can be followed in a dedicated PDA tracker tab.
 
-**Save compatibility:** Can be installed or removed mid-save. Renamed stalkers keep their new names after the mod is removed.. Names are saved so each one only appears once per save, and you can add new names to `names.txt` mid-save (see *Reset name pool* below).
+**Save compatibility:** Can be installed or removed mid-save. Renamed stalkers keep their new names after the mod is removed. Names are saved so each one only appears once per save, and you can add new names to `names.txt` mid-save (see *Reset name pool* below).
 
 ## Requirements
 
