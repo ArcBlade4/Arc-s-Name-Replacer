@@ -1003,6 +1003,7 @@ end
 --=====================================================
 
 function on_game_start()
+    math.randomseed(os.time())
 	RegisterScriptCallback("npc_on_net_spawn", on_npc_spawn)
     RegisterScriptCallback("npc_on_death_callback", on_npc_killed)
 	RegisterScriptCallback("npc_on_fighting_actor", npc_on_fighting_actor)
@@ -1023,6 +1024,5 @@ function on_game_start()
     load_settings()
 	last_reset_flag = reset_flag_now and true or false
 	refresh_markers()
-	math.randomseed(os.time())
 	last_poll_time = time_global()
 end
