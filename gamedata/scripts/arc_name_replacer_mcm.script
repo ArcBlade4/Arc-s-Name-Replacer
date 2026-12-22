@@ -28,6 +28,7 @@ local last_reset_flag = false
 local reset_flag_now = false
 local initial_sweep_chance = 1
 local initial_spawn_done = false
+
 --=====================================================
 -- MESSAGES AND SPECIAL NAMES
 --=====================================================
@@ -220,9 +221,16 @@ local function get_rank_by_id(id, have_stored)
 end
 
 
--- creates the entry if needed and stamps it
 local function track(npc, name)
     local id = npc:id()
+    local old = tracked_npcs[id]
+    if old and old.name ~= name then
+        local key = -id
+        while tracked_npcs[key] do key = key - 65536 end
+        if old.status == "alive" then old.status = "dead" end
+        tracked_npcs[key] = old
+        tracked_npcs[id] = nil
+    end
     if not tracked_npcs[id] then
         tracked_npcs[id] = { name = name, status = "alive" }
     end
@@ -230,16 +238,24 @@ local function track(npc, name)
     stamp_seen(tracked_npcs[id])
 end
 
+local function is_same_npc(id, name)
+    if id < 0 then return false end -- archived entry, no live object
+    local se = alife_object(id)
+    if not se or not IsStalker(se) then return false end
+    local ok, current = pcall(se.character_name, se)
+    return ok and current == name
+end
+
 local function refresh_status(id, e)
     if e.status ~= "alive" then return end
     local se = alife_object(id)
-    if not se or (se.alive and not se:alive()) then
+    if not is_same_npc(id, e.name) or (se.alive and not se:alive()) then
         e.status = "dead"
     end
 end
 
 local function check_sighting(id, obj, dt)
-    if not (obj and obj:alive()) then
+    if not (obj and IsStalker(obj) and obj:alive()) then
         gaze_timers[id] = 0
         return false
     end
@@ -263,6 +279,7 @@ local function actor_on_update()
     for id, e in pairs(tracked_npcs) do
         if e.status == "alive" then
             local obj = level.object_by_id(id)
+            if obj and not is_same_npc(id, e.name) then obj = nil end
             if check_sighting(id, obj, dt) then
                 stamp_seen(e)
                 store_identity(e, obj)
@@ -271,8 +288,10 @@ local function actor_on_update()
     end
 
     for name, data in pairs(renamed_npcs) do
-        if not tracked_npcs[data.id] then
+        local t = tracked_npcs[data.id]
+        if not t or t.name ~= data.chosen_name then
             local obj = level.object_by_id(data.id)
+            if obj and not is_same_npc(data.id, data.chosen_name) then obj = nil end
             if check_sighting(data.id, obj, dt) then
                 track(obj, data.chosen_name)
                 remove_marker(data.id)
@@ -635,6 +654,7 @@ local function on_npc_killed(victim, who)
     local id = victim:id()
     local data = renamed_npcs[victim:name()]
     local tracked = tracked_npcs[id]
+    if tracked and not is_same_npc(id, tracked.name) then tracked = nil end
 
    
     if not data and not tracked then return end
@@ -650,7 +670,7 @@ local function on_npc_killed(victim, who)
         track(victim, chosen_name) 
     end
     local entry = tracked_npcs[id]
-    if entry then
+    if entry and entry.name == chosen_name then
         entry.status = by_player and "killed_by_player" or "dead"
     end
 
@@ -901,11 +921,12 @@ function finalize_tracker_row(row)
 
     row.status = e.status or "alive"
     row.icon = e.icon
-    local live_community = get_community_by_id(row.id)
+    local same = is_same_npc(row.id, e.name)
+    local live_community = same and get_community_by_id(row.id)
 	if live_community then e.community = live_community end -- keep stored copy current
 	row.community = e.community
 	row.faction_text = faction_display_name(e.community)
-	local live_rank = get_rank_by_id(row.id)
+	local live_rank = same and get_rank_by_id(row.id)
 	if live_rank then e.rank = live_rank end
 	row.rank_text = e.rank and tr(e.rank) or ""
     row.status_text = tr(STATUS_KEYS[e.status] or "ui_anr_tracker_alive")
@@ -1003,7 +1024,7 @@ end
 --=====================================================
 
 function on_game_start()
-    math.randomseed(os.time())
+	math.randomseed(os.time())
 	RegisterScriptCallback("npc_on_net_spawn", on_npc_spawn)
     RegisterScriptCallback("npc_on_death_callback", on_npc_killed)
 	RegisterScriptCallback("npc_on_fighting_actor", npc_on_fighting_actor)
