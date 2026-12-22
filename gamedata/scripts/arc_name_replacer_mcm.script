@@ -221,16 +221,21 @@ local function get_rank_by_id(id, have_stored)
 end
 
 
+-- if another stalker holds this id's slot, move their entry to a free negative key
+local function archive_if_reused(id, name)
+    local old = tracked_npcs[id]
+    if not old or old.name == name then return end
+    local key = -id
+    while tracked_npcs[key] do key = key - 65536 end
+    if old.status == "alive" then old.status = "dead" end
+    tracked_npcs[key] = old
+    tracked_npcs[id] = nil
+end
+
+-- creates the entry if needed and stamps it
 local function track(npc, name)
     local id = npc:id()
-    local old = tracked_npcs[id]
-    if old and old.name ~= name then
-        local key = -id
-        while tracked_npcs[key] do key = key - 65536 end
-        if old.status == "alive" then old.status = "dead" end
-        tracked_npcs[key] = old
-        tracked_npcs[id] = nil
-    end
+    archive_if_reused(id, name)
     if not tracked_npcs[id] then
         tracked_npcs[id] = { name = name, status = "alive" }
     end
@@ -238,6 +243,7 @@ local function track(npc, name)
     stamp_seen(tracked_npcs[id])
 end
 
+-- ids get reused after an npc is released, so confirm it's still our stalker
 local function is_same_npc(id, name)
     if id < 0 then return false end -- archived entry, no live object
     local se = alife_object(id)
@@ -746,13 +752,14 @@ function recover_all_renamed_stalkers()
     local recovered = 0
     for id = 1, 65534 do
 		
-        if not tracked_npcs[id] then
+        do
             local se_obj = alife_object(id)
             if se_obj and se_obj.character_name and se_obj.section_name then
                 local ok_profile, profile = pcall(se_obj.section_name, se_obj)
                 if ok_profile and profile and is_generic_profile(profile) then
                     local ok_name, current_name = pcall(se_obj.character_name, se_obj)
-                    if ok_name and current_name and assigned_names[current_name] then
+                    if ok_name and current_name and assigned_names[current_name]
+                        and not (tracked_npcs[id] and tracked_npcs[id].name == current_name) then
                         local ok_alive, alive = pcall(se_obj.alive, se_obj)
 
                         local entry = {
@@ -765,6 +772,7 @@ function recover_all_renamed_stalkers()
                         local ok_community, community = pcall(se_obj.character_community, se_obj)
                         if ok_community and community and community ~= "" then entry.community = community end
 
+                        archive_if_reused(id, current_name)
                         tracked_npcs[id] = entry
                         recovered = recovered + 1
                     end
@@ -1024,7 +1032,6 @@ end
 --=====================================================
 
 function on_game_start()
-	math.randomseed(os.time())
 	RegisterScriptCallback("npc_on_net_spawn", on_npc_spawn)
     RegisterScriptCallback("npc_on_death_callback", on_npc_killed)
 	RegisterScriptCallback("npc_on_fighting_actor", npc_on_fighting_actor)
@@ -1045,5 +1052,6 @@ function on_game_start()
     load_settings()
 	last_reset_flag = reset_flag_now and true or false
 	refresh_markers()
+	math.randomseed(os.time())
 	last_poll_time = time_global()
 end
