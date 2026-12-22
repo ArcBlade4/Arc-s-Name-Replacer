@@ -1,6 +1,6 @@
 # Arc's Name Replacer
 
-**Version:** 2.0.1
+**Version:** 2.0.2
 
 **Compatible with:** STALKER Anomaly 1.5.3
 
@@ -72,6 +72,8 @@ How it works:
 - **Don't forget the comma at the end of each entry.**
 
 ## Changelog
+
+**v2.0.2:** Fixed issue with ID handling and IDs not being removed properly
 
 **v2.0.1:** Fixed issue with factions and ranks not showing up for some stalkers
 
